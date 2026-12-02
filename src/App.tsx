@@ -32,8 +32,9 @@ import {
   GraphicsSettings,
   HudSnapshot,
   SaveGameData,
-  UpgradeState,
+  SuitCustomization,
   VehicleType,
+  WeatherMode,
 } from './types/game';
 
 const INITIAL_HUD: HudSnapshot = {
@@ -43,7 +44,7 @@ const INITIAL_HUD: HudSnapshot = {
   maxWebAmmo: 100,
   stamina: 100,
   specialCharge: 40,
-  money: 300,
+  money: 350,
   xp: 0,
   xpToNext: 220,
   level: 1,
@@ -53,8 +54,9 @@ const INITIAL_HUD: HudSnapshot = {
   villainRep: 0,
   biome: 'downtown',
   inCave: false,
+  inSubway: false,
   underwater: false,
-  timeOfDay: 10.5,
+  timeOfDay: 11.5,
   weather: 'clear',
   fps: 30,
   autoScaled: false,
@@ -70,23 +72,33 @@ const INITIAL_HUD: HudSnapshot = {
   nearbyShop: null,
   nearbySafeHouse: null,
   nearbyEnterable: null,
+  nearbySubway: null,
+  nearbySocialNpc: null,
   insideInterior: null,
   activeMission: null,
   missionProgressText: '',
   missionTimer: 0,
+  activeJob: null,
+  jobProgressText: '',
+  jobTimer: 0,
   bossName: null,
+  bossSubtitle: null,
   bossHealth: 0,
   bossMaxHealth: 1,
   bossPhase: 1,
+  bossIntroBanner: null,
   policeWanted: 0,
+  policeChopperActive: false,
+  roadblockActive: false,
   grabbedObjectLabel: null,
   medkits: 2,
-  foodSnacks: 3,
+  foodSnacks: 2,
   playerX: 0,
   playerZ: 18,
   playerYaw: Math.PI,
   waypoint: null,
   activeCrime: null,
+  worldEventTitle: null,
   toastMessage: null,
   radioStation: 'City Synthwave',
   activeEmote: null,
@@ -117,6 +129,11 @@ export default function App() {
 
   const [dialogue, setDialogue] = useState<DialogueLine[] | null>(null);
   const [dialogueIdx, setDialogueIdx] = useState(0);
+
+  // Sync story music ducking when dialogue opens or closes
+  useEffect(() => {
+    engineRef.current?.setStoryActive(Boolean(dialogue));
+  }, [dialogue]);
 
   // Sync paused state to Three.js simulation
   useEffect(() => {
@@ -174,7 +191,7 @@ export default function App() {
     engineRef.current?.loadSaveSnapshot(fresh);
     engineRef.current?.setTitleMode(false);
     setScreen('playing');
-    engineRef.current?.startMission('m1_skyline_patrol');
+    engineRef.current?.startMission('m_ch1_skyline');
   }, []);
 
   const continueGame = useCallback(() => {
@@ -235,9 +252,13 @@ export default function App() {
       if (snap.money < suit.cost) return;
       snap.money -= suit.cost;
       snap.unlockedSuits.push(suitId);
-      snap.suitLevels[suitId] = 1;
     }
     eng.equipSuit(suitId);
+    refreshSave();
+  };
+
+  const handleCustomizeSuit = (suitId: string, custom: SuitCustomization) => {
+    engineRef.current?.customizeSuit(suitId, custom);
     refreshSave();
   };
 
@@ -256,30 +277,37 @@ export default function App() {
     refreshSave();
   };
 
-  const handleBuyVehicle = (vehId: string) => {
+  const handleBuyVehicle = (vehType: VehicleType) => {
     const eng = engineRef.current;
     if (!eng) return;
     const snap = eng.getSaveSnapshot();
-    const v = VEHICLES.find((vh) => vh.id === vehId);
+    const v = VEHICLES.find((vh) => vh.type === vehType);
     if (!v) return;
-    if (!snap.unlockedVehicles.includes(vehId)) {
+    if (!snap.ownedVehicles.includes(vehType)) {
       if (snap.money < v.cost) return;
       snap.money -= v.cost;
-      snap.unlockedVehicles.push(vehId);
+      snap.ownedVehicles.push(vehType);
     }
     eng.summonVehicle(v.type);
     refreshSave();
   };
 
-  const handleBuyConsumable = (kind: 'medkit' | 'food', cost: number) => {
-    const eng = engineRef.current;
-    if (!eng) return;
-    const snap = eng.getSaveSnapshot();
-    if (snap.money < cost) return;
-    snap.money -= cost;
-    if (kind === 'medkit') snap.medkits += 1;
-    else snap.foodSnacks += 1;
-    refreshSave();
+  const handleBuyShopItem = (itemId: string) => {
+    if (engineRef.current?.buyShopItem(itemId)) {
+      refreshSave();
+    }
+  };
+
+  const handleSellShopItem = (itemId: string) => {
+    if (engineRef.current?.sellInventoryItem(itemId)) {
+      refreshSave();
+    }
+  };
+
+  const handleUseInventoryItem = (itemId: string) => {
+    if (engineRef.current?.useInventoryItem(itemId)) {
+      refreshSave();
+    }
   };
 
   const handleBuySafeHouse = (shId: string) => {
@@ -293,7 +321,7 @@ export default function App() {
     refreshSave();
   };
 
-  const handleUpgradeStat = (key: keyof UpgradeState) => {
+  const handleUpgradeStat = (key: keyof SaveGameData['upgrades']) => {
     const eng = engineRef.current;
     if (!eng) return;
     const snap = eng.getSaveSnapshot();
@@ -308,6 +336,19 @@ export default function App() {
       snap.maxWebAmmo += 15;
     }
     eng.loadSaveSnapshot(snap);
+    refreshSave();
+  };
+
+  const handleSocialAction = (
+    companionId: string,
+    action: 'greet' | 'gift' | 'patrol' | 'joke',
+  ) => {
+    engineRef.current?.interactWithSocialNpc(companionId, action);
+    refreshSave();
+  };
+
+  const handleSetWeather = (w: WeatherMode) => {
+    engineRef.current?.setWeather(w);
     refreshSave();
   };
 
@@ -359,6 +400,7 @@ export default function App() {
           onUseGadget={() => engineRef.current?.useGadget()}
           onEmote={(emote) => engineRef.current?.triggerEmote(emote)}
           onToggleRadio={() => handleUpdateAudio({ ...audio, radioEnabled: !audio.radioEnabled })}
+          onSocialAction={handleSocialAction}
         />
       )}
 
@@ -408,11 +450,21 @@ export default function App() {
             }
             engineRef.current?.startMission(id);
           }}
+          onStartJob={(id) => {
+            if (screen === 'title') {
+              continueGame();
+            }
+            engineRef.current?.startJob(id);
+          }}
           onEquipSuit={handleBuyOrEquipSuit}
+          onCustomizeSuit={handleCustomizeSuit}
           onBuyOrEquipGadget={handleBuyOrEquipGadget}
           onUpgradeStat={handleUpgradeStat}
           onSummonVehicle={(type: VehicleType) => engineRef.current?.summonVehicle(type)}
+          onUseInventoryItem={handleUseInventoryItem}
+          onSocialAction={handleSocialAction}
           onSetTime={(h) => engineRef.current?.setTimeOfDay(h)}
+          onSetWeather={handleSetWeather}
         />
       )}
 
@@ -441,7 +493,8 @@ export default function App() {
           onBuySuit={handleBuyOrEquipSuit}
           onBuyGadget={handleBuyOrEquipGadget}
           onBuyVehicle={handleBuyVehicle}
-          onBuyConsumable={handleBuyConsumable}
+          onBuyShopItem={handleBuyShopItem}
+          onSellShopItem={handleSellShopItem}
           onBuySafeHouse={handleBuySafeHouse}
           onClose={() => setShopId(null)}
         />

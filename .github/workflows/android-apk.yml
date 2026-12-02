@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   android-apk:
-    name: Build Spidy APK
+    name: Build STRAND New Meridian APK
     runs-on: ubuntu-latest
 
     steps:
@@ -49,13 +49,13 @@ jobs:
 
       - name: Install dependencies and build web bundle
         run: |
-          npm pkg set 'devDependencies.esbuild=^0.28.0'
           npm install
+          npm run lint
           npm run build
 
       - name: Initialize and sync Capacitor
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
 
           if [ ! -d "android" ]; then
             npx cap add android
@@ -63,10 +63,12 @@ jobs:
 
           npx cap sync android
 
-      - name: Configure Android targets
+      - name: Configure Android targets and memory flags
         run: |
           if [ -f android/variables.gradle ]; then
             sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 27/' android/variables.gradle
+            sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/' android/variables.gradle
+            sed -i 's/targetSdkVersion = [0-9]*/targetSdkVersion = 35/' android/variables.gradle
           fi
 
           python3 - <<'PY'
@@ -74,7 +76,6 @@ jobs:
           import re
 
           gradle = Path("android/app/build.gradle")
-
           if gradle.exists():
               content = gradle.read_text()
 
@@ -85,34 +86,9 @@ jobs:
                       content,
                       count=1
                   )
-                  gradle.write_text(content)
 
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-
-          if manifest.exists():
-              content = manifest.read_text()
-
-              if "android:screenOrientation=" not in content:
-                  content = content.replace(
-                      "<activity",
-                      '<activity android:screenOrientation="sensorLandscape"',
-                      1
-                  )
-
-              if "android:hardwareAccelerated=" not in content:
-                  content = content.replace(
-                      "<application",
-                      '<application android:hardwareAccelerated="true" android:largeHeap="true"',
-                      1
-                  )
-
-              manifest.write_text(content)
-          PY
-
-      - name: Fix duplicate Kotlin dependencies
-        run: |
-          cat >> android/app/build.gradle <<'EOF'
-
+              if "org.jetbrains.kotlin:kotlin-stdlib:1.8.22" not in content:
+                  content += """
           configurations.configureEach {
               resolutionStrategy {
                   force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
@@ -120,7 +96,40 @@ jobs:
                   force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
               }
           }
-          EOF
+          """
+
+              gradle.write_text(content)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              content = manifest.read_text()
+
+              if "android:screenOrientation=" not in content:
+                  content = re.sub(
+                      r"<activity(?=\s|>)",
+                      '<activity android:screenOrientation="sensorLandscape"',
+                      content,
+                      count=1
+                  )
+
+              if "android:hardwareAccelerated=" not in content:
+                  content = re.sub(
+                      r"<application(?=\s|>)",
+                      '<application android:hardwareAccelerated="true"',
+                      content,
+                      count=1
+                  )
+
+              if "android:largeHeap=" not in content:
+                  content = re.sub(
+                      r"<application(?=\s|>)",
+                      '<application android:largeHeap="true"',
+                      content,
+                      count=1
+                  )
+
+              manifest.write_text(content)
+          PY
 
       - name: Build unsigned release APK
         run: |
@@ -136,32 +145,32 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          KEYSTORE_FILE="${{ runner.temp }}/spidy-release.keystore"
+          KEYSTORE_FILE="${{ runner.temp }}/strand-release.keystore"
 
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
 
             echo "keystore_file=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
-            echo "alias=${KEY_ALIAS:-spidy-key}" >> "$GITHUB_OUTPUT"
+            echo "alias=${KEY_ALIAS:-strand-key}" >> "$GITHUB_OUTPUT"
             echo "store_pass=$KEYSTORE_PASSWORD" >> "$GITHUB_OUTPUT"
             echo "key_pass=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Using temporary CI signing key."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not configured; generating temporary dev signing key."
 
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_FILE" \
-              -alias spidy-dev \
+              -alias strand-dev \
               -keyalg RSA \
               -keysize 2048 \
               -validity 3650 \
-              -storepass spidydev123 \
-              -keypass spidydev123 \
-              -dname "CN=Spidy, OU=Mobile, O=Spidy, L=Dhaka, ST=Dhaka, C=BD"
+              -storepass stranddev123 \
+              -keypass stranddev123 \
+              -dname "CN=STRAND New Meridian, OU=GameStudio, O=NewMeridian, L=City, ST=State, C=US"
 
             echo "keystore_file=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
-            echo "alias=spidy-dev" >> "$GITHUB_OUTPUT"
-            echo "store_pass=spidydev123" >> "$GITHUB_OUTPUT"
-            echo "key_pass=spidydev123" >> "$GITHUB_OUTPUT"
+            echo "alias=strand-dev" >> "$GITHUB_OUTPUT"
+            echo "store_pass=stranddev123" >> "$GITHUB_OUTPUT"
+            echo "key_pass=stranddev123" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Zipalign and sign APK
@@ -180,7 +189,7 @@ jobs:
 
           "$BUILD_TOOLS_DIR/zipalign" -v -p 4 \
             "$UNSIGNED_APK" \
-            release-output/spidy-aligned.apk
+            release-output/strand-aligned.apk
 
           "$BUILD_TOOLS_DIR/apksigner" sign \
             --ks "${{ steps.keystore.outputs.keystore_file }}" \
@@ -190,15 +199,15 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            --out release-output/spidy-armv7-signed.apk \
-            release-output/spidy-aligned.apk
+            --out release-output/strand-new-meridian-armv7-signed.apk \
+            release-output/strand-aligned.apk
 
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose \
-            release-output/spidy-armv7-signed.apk
+            release-output/strand-new-meridian-armv7-signed.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: spidy-android-armv7-apk
-          path: release-output/spidy-armv7-signed.apk
+          name: strand-new-meridian-armv7-apk
+          path: release-output/strand-new-meridian-armv7-signed.apk
           retention-days: 30

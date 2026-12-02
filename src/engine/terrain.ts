@@ -10,7 +10,15 @@ export interface BuildingCollider {
   h: number;
   baseY: number;
   color: number;
-  district: 'downtown' | 'commercial' | 'residential' | 'industrial' | 'desert' | 'jungle';
+  district:
+    | 'downtown'
+    | 'commercial'
+    | 'residential'
+    | 'industrial'
+    | 'chinatown'
+    | 'waterfront'
+    | 'desert'
+    | 'jungle';
 }
 
 export interface TreeAnchor {
@@ -18,13 +26,13 @@ export interface TreeAnchor {
   y: number;
   z: number;
   height: number;
-  biome: 'jungle' | 'park' | 'island';
+  biome: 'jungle' | 'park' | 'island' | 'forest';
 }
 
-export function getBiomeAt(x: number, z: number, inCave = false): BiomeId {
+export function getBiomeAt(x: number, z: number, inCave = false, inSubway = false): BiomeId {
+  if (inSubway) return 'subway';
   if (inCave) return 'caves';
 
-  // Islands & Ocean in South-East / Perimeter
   const distCenter = Math.hypot(x, z);
   const dLighthouse = Math.hypot(x - 325, z - 295);
   const dSyndicateIsle = Math.hypot(x - 345, z + 40);
@@ -39,19 +47,30 @@ export function getBiomeAt(x: number, z: number, inCave = false): BiomeId {
   // Jungle North-East
   if (x > 125 && z < -65) return 'jungle';
 
+  // Forest Outskirts North
+  if (z < -135 && x >= -70 && x <= 135) return 'forest';
+
   // Desert South-West
   if (x < -125 && z > 85) return 'desert';
 
-  // City Districts
+  // Chinatown Market District (West-South-West block)
+  if (x <= -66 && x >= -145 && z >= 6 && z <= 82) return 'chinatown';
+
+  // Waterfront & Docks (East harbor fringe)
+  if (x >= 122 && x <= 178 && z >= 15 && z <= 112) return 'waterfront';
+
+  // Central Park
+  if (x > 6 && x < 56 && z > 6 && z < 56) return 'park';
+
+  // Core City Districts
   if (x < -85 && z < -65) return 'industrial';
-  if (x > 25 && z > -60 && z < 110 && x < 145) return 'commercial';
-  if (Math.abs(x) <= 95 && Math.abs(z) <= 95) return 'downtown';
+  if (x > 25 && z > -60 && z < 110 && x < 125) return 'commercial';
+  if (Math.abs(x) <= 65 && Math.abs(z) <= 65) return 'downtown';
   return 'residential';
 }
 
 export function groundHeightAt(x: number, z: number, inCave = false): number {
   if (inCave) {
-    // Subterranean undulating cave floor with central pool depression
     const poolDist = Math.hypot(x - 10, z + 85);
     const base = Math.sin(x * 0.04) * 0.8 + Math.cos(z * 0.04) * 0.8;
     if (poolDist < 24) {
@@ -60,44 +79,37 @@ export function groundHeightAt(x: number, z: number, inCave = false): number {
     return base;
   }
 
-  // City flat plateau
-  if (x > -140 && x < 140 && z > -140 && z < 120) {
+  // Flat city + waterfront boardwalk plateau
+  if (x >= -158 && x <= 162 && z >= -158 && z <= 145) {
     return 0;
   }
 
-  // Lighthouse Island
   const dLighthouse = Math.hypot(x - 325, z - 295);
   if (dLighthouse < 54) {
     return Math.max(WATER_LEVEL - 4, 4.5 * (1 - dLighthouse / 54));
   }
 
-  // Syndicate Island
   const dSyndicate = Math.hypot(x - 345, z + 40);
   if (dSyndicate < 58) {
     return Math.max(WATER_LEVEL - 4, 5.2 * (1 - dSyndicate / 58));
   }
 
-  // Ocean & Beach slope in South-East
-  if (x > 155 && z > 95) {
-    const seaDepth = Math.min(1, (x - 155) / 140) * Math.min(1, (z - 95) / 140);
+  if (x > 165 && z > 105) {
+    const seaDepth = Math.min(1, (x - 165) / 140) * Math.min(1, (z - 105) / 140);
     return -0.5 - seaDepth * 8.5;
   }
 
-  // Outer perimeter ocean dropoff
   const distCenter = Math.hypot(x, z);
   if (distCenter > 410) {
     return -1.0 - Math.min(9, ((distCenter - 410) / 80) * 9);
   }
 
-  // Jungle hills, waterfall cliff & river channel
-  if (x > 125 && z < -65) {
+  if (x > 165 && z < -65) {
     const hill = Math.sin(x * 0.028) * 3.2 + Math.cos(z * 0.032) * 3.0 + 2.2;
-    // River carving
     const riverOffset = Math.abs(z + 170 - Math.sin(x * 0.025) * 28);
     if (riverOffset < 14) {
       return -2.6;
     }
-    // Waterfall plateau near (290, -240)
     const wfDist = Math.hypot(x - 305, z + 245);
     if (wfDist < 36) {
       return 6.5 * (1 - wfDist / 36) + hill * 0.3;
@@ -105,21 +117,24 @@ export function groundHeightAt(x: number, z: number, inCave = false): number {
     return Math.max(0.2, hill);
   }
 
-  // Desert dunes & canyon rim
-  if (x < -125 && z > 85) {
+  if (x < -162 && z > 85) {
     const dunes = Math.sin(x * 0.035 + z * 0.02) * 2.6 + Math.cos(z * 0.04) * 2.1 + 1.5;
     const canyonDist = Math.hypot(x + 295, z - 270);
     if (canyonDist > 38 && canyonDist < 68) {
-      return dunes + 6.5; // Canyon ridge surrounding boss arena
+      return dunes + 6.5;
     }
     if (canyonDist <= 38) {
-      return 0.6; // Flat boss arena floor
+      return 0.6;
     }
     return Math.max(0.1, dunes);
   }
 
-  // Gentle parks & outskirts
-  return Math.sin(x * 0.02) * 0.6 + Math.cos(z * 0.02) * 0.6;
+  // Forest Outskirts rolling hills (North)
+  if (z < -158 && x >= -150 && x <= 160) {
+    return Math.max(0.15, Math.sin(x * 0.03) * 1.4 + Math.cos(z * 0.03) * 1.4 + 0.8);
+  }
+
+  return Math.sin(x * 0.02) * 0.4 + Math.cos(z * 0.02) * 0.4;
 }
 
 export function generateWorldLayout(): {
@@ -129,63 +144,92 @@ export function generateWorldLayout(): {
   const buildings: BuildingCollider[] = [];
   const trees: TreeAnchor[] = [];
 
-  // Deterministic pseudo-random helper
   let seed = 4219;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  // City Grid Buildings (avoiding main avenues at x=0, z=0, x=±60, z=±60)
-  const blockCoords = [-115, -80, -45, -18, 18, 45, 80, 115];
+  const blockCoords = [-108, -82, -41, -19, 19, 41, 82, 108];
   let idx = 0;
   for (const bx of blockCoords) {
     for (const bz of blockCoords) {
-      // Leave central plaza & parks clear
       if (Math.abs(bx) < 22 && Math.abs(bz) < 22) continue;
-      if (bx === 45 && bz === 45) continue; // City Park
+      if (bx > 20 && bx < 55 && bz > 20 && bz < 55) continue;
 
-      const isDowntown = Math.abs(bx) <= 55 && Math.abs(bz) <= 55;
+      const isChinatown = bx <= -70 && bz >= 15 && bz <= 60;
+      const isWaterfront = bx >= 100 && bz >= 15 && bz <= 95;
+      const isDowntown = !isChinatown && Math.abs(bx) <= 55 && Math.abs(bz) <= 55;
       const isIndustrial = bx < -70 && bz < -55;
-      const isCommercial = bx > 20 && bz > -55 && bz < 90;
+      const isCommercial = !isWaterfront && bx > 20 && bz > -55 && bz < 90;
 
-      const w = isIndustrial ? 16 + rand() * 8 : 11 + rand() * 6;
-      const d = isIndustrial ? 15 + rand() * 8 : 11 + rand() * 6;
+      const w = isIndustrial ? 14 + rand() * 3.5 : 11.5 + rand() * 3.5;
+      const d = isIndustrial ? 13.5 + rand() * 3.5 : 11.5 + rand() * 3.5;
       const h = isDowntown
-        ? 26 + rand() * 34
-        : isCommercial
-          ? 16 + rand() * 18
-          : isIndustrial
-            ? 10 + rand() * 10
-            : 9 + rand() * 12;
+        ? 29 + rand() * 36
+        : isChinatown
+          ? 12 + rand() * 9
+          : isWaterfront
+            ? 9 + rand() * 8
+            : isCommercial
+              ? 18 + rand() * 18
+              : isIndustrial
+                ? 11 + rand() * 10
+                : 10 + rand() * 12;
 
       const palette = isDowntown
-        ? [0x334155, 0x1e293b, 0x475569, 0x0f172a]
-        : isCommercial
-          ? [0x3b82f6, 0x0284c7, 0x475569, 0x334155]
-          : isIndustrial
-            ? [0x78350f, 0x57534e, 0x44403c, 0x9a3412]
-            : [0x94a3b8, 0x64748b, 0x78716c, 0xa8a29e];
+        ? [0x3b4c63, 0x293548, 0x475569, 0x1e293b]
+        : isChinatown
+          ? [0x991b1b, 0xb91c1c, 0x7f1d1d, 0xb45309]
+          : isWaterfront
+            ? [0x0e7490, 0x475569, 0x0284c7, 0x64748b]
+            : isCommercial
+              ? [0x3b82f6, 0x0284c7, 0x475569, 0x2563eb]
+              : isIndustrial
+                ? [0x92400e, 0x57534e, 0x78350f, 0x9a3412]
+                : [0x94a3b8, 0x64748b, 0x78716c, 0xa8a29e];
 
       buildings.push({
         id: `b_${idx++}`,
-        x: bx + (rand() - 0.5) * 4,
-        z: bz + (rand() - 0.5) * 4,
+        x: bx + (rand() - 0.5) * 1.4,
+        z: bz + (rand() - 0.5) * 1.4,
         w,
         d,
         h,
         baseY: 0,
         color: palette[idx % palette.length],
-        district: isDowntown
-          ? 'downtown'
-          : isCommercial
-            ? 'commercial'
-            : isIndustrial
-              ? 'industrial'
-              : 'residential',
+        district: isChinatown
+          ? 'chinatown'
+          : isWaterfront
+            ? 'waterfront'
+            : isDowntown
+              ? 'downtown'
+              : isCommercial
+                ? 'commercial'
+                : isIndustrial
+                  ? 'industrial'
+                  : 'residential',
       });
     }
   }
+
+  // Waterfront Docks Warehouses
+  [
+    { x: 142, z: 36, w: 12, d: 10, h: 8 },
+    { x: 142, z: 92, w: 13, d: 11, h: 9 },
+  ].forEach((wh, i) => {
+    buildings.push({
+      id: `wf_${i}`,
+      x: wh.x,
+      z: wh.z,
+      w: wh.w,
+      d: wh.d,
+      h: wh.h,
+      baseY: 0,
+      color: 0x0f766e,
+      district: 'waterfront',
+    });
+  });
 
   // Desert Ochre Outpost huts
   const desertHuts = [
@@ -223,10 +267,24 @@ export function generateWorldLayout(): {
     });
   }
 
+  // Forest Outskirts Trees (Northern green belt)
+  for (let i = 0; i < 34; i++) {
+    const tx = -95 + rand() * 210;
+    const tz = -155 - rand() * 95;
+    const ty = groundHeightAt(tx, tz);
+    trees.push({
+      x: tx,
+      y: ty,
+      z: tz,
+      height: 11 + rand() * 8,
+      biome: 'forest',
+    });
+  }
+
   // City Park & Beach Trees
   for (let i = 0; i < 22; i++) {
-    const tx = 35 + rand() * 28;
-    const tz = 35 + rand() * 28;
+    const tx = 14 + rand() * 34;
+    const tz = 14 + rand() * 34;
     trees.push({ x: tx, y: 0, z: tz, height: 8 + rand() * 5, biome: 'park' });
   }
   for (let i = 0; i < 14; i++) {

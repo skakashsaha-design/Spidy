@@ -50,8 +50,8 @@ export const SettingsControlsModal: React.FC<SettingsControlsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6">
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-[#0b1324] border border-slate-700 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center ui-backdrop p-3 sm:p-6">
+      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-[#0b1324] border border-[#475569] text-[#f1f5f9] overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
           <div className="flex gap-2">
             {(['graphics', 'audio', 'controls'] as const).map((t) => (
@@ -216,6 +216,18 @@ export const SettingsControlsModal: React.FC<SettingsControlsModalProps> = ({
 
           {tab === 'audio' && (
             <div className="space-y-3">
+              <label className="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer">
+                <div>
+                  <div className="font-bold text-[#fb7185]">Mute All Audio</div>
+                  <div className="text-[11px] text-slate-400">Silences music, footsteps, combat SFX, and ambience immediately.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={audio.muted}
+                  onChange={(e) => onUpdateAudio({ ...audio, muted: e.target.checked })}
+                  className="w-4 h-4 accent-rose-500"
+                />
+              </label>
               <label className="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer">
                 <div>
                   <div className="font-bold">Dynamic In-Game Radio</div>

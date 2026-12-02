@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, ZoomIn, ZoomOut, Navigation } from 'lucide-react';
 import {
   COLLECTIBLES,
+  JOBS,
   MISSIONS,
   SAFE_HOUSES,
   SHOPS,
+  SUBWAY_STATIONS,
   WORLD_HALF_SIZE,
 } from '../data/worldData';
 
@@ -64,13 +66,16 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
       const b = toScreen(x2, z2);
       ctx.fillStyle = color;
       ctx.fillRect(a.sx, a.sy, b.sx - a.sx, b.sy - a.sy);
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(label, a.sx + 6, a.sy + 16);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(label, a.sx + 6, a.sy + 14);
     };
 
     // Biomes
     drawZone(-140, -140, 140, 120, '#334155', 'NEW MERIDIAN CITY');
+    drawZone(-135, 10, -55, 85, '#881337', 'CHINATOWN');
+    drawZone(110, -50, 170, 120, '#155e75', 'WATERFRONT');
+    drawZone(-120, -280, 125, -145, '#14532d', 'FOREST OUTSKIRTS');
     drawZone(135, -360, 390, -70, '#166534', 'EMERALD JUNGLE');
     drawZone(-390, 90, -135, 360, '#b45309', 'SUNSTONE DESERT');
     drawZone(155, 110, 230, 240, '#d97706', 'CORAL BEACH');
@@ -141,9 +146,11 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
       }
     });
 
-    // Shops & Safe Houses
+    // Subway Stations, Shops, Safe Houses & Jobs
+    SUBWAY_STATIONS.forEach((st) => drawMarker(st.x, st.z, '#22d3ee', 'square', st.name));
     SHOPS.forEach((s) => drawMarker(s.x, s.z, '#10b981', 'square', s.name));
     SAFE_HOUSES.forEach((sh) => drawMarker(sh.x, sh.z, '#34d399', 'diamond', sh.name));
+    JOBS.forEach((j) => drawMarker(j.startX, j.startZ, '#fb923c', 'dot', j.title));
 
     // Missions
     MISSIONS.forEach((m) => {
@@ -190,26 +197,26 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6">
-      <div className="w-full max-w-4xl h-[88vh] flex flex-col rounded-xl bg-[#0b1324] border border-slate-700 overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center ui-backdrop p-3 sm:p-6">
+      <div className="w-full max-w-4xl h-[88vh] flex flex-col rounded-xl bg-[#0b1324] border border-[#475569] text-[#f1f5f9] overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#1e293b]">
           <div>
-            <h2 className="text-base font-extrabold text-slate-100">
+            <h2 className="text-base font-extrabold text-[#f8fafc]">
               NEW MERIDIAN TACTICAL MAP {inCave ? '(UNDERGROUND CAVES)' : ''}
             </h2>
-            <p className="text-[11px] text-slate-400">Tap anywhere on map to place a 3D Sky Waypoint Beacon</p>
+            <p className="text-[11px] text-[#94a3b8]">Tap anywhere on map to place a 3D Sky Waypoint Beacon</p>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setZoom((z) => Math.max(0.7, z - 0.25))}
-              className="p-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+              className="p-2 rounded bg-[#1e293b] hover:bg-[#334155] text-[#e2e8f0] cursor-pointer"
               title="Zoom Out"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
             <button
               onClick={() => setZoom((z) => Math.min(2.6, z + 0.25))}
-              className="p-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+              className="p-2 rounded bg-[#1e293b] hover:bg-[#334155] text-[#e2e8f0] cursor-pointer"
               title="Zoom In"
             >
               <ZoomIn className="w-4 h-4" />
@@ -217,14 +224,14 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
             {waypoint && (
               <button
                 onClick={() => onSetWaypoint(null, null)}
-                className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-sky-300 cursor-pointer"
+                className="px-2.5 py-1.5 rounded bg-[#1e293b] hover:bg-[#334155] text-xs text-[#7dd3fc] cursor-pointer"
               >
                 Clear WP
               </button>
             )}
             <button
               onClick={onClose}
-              className="p-2 rounded bg-rose-900/60 hover:bg-rose-800 text-rose-100 cursor-pointer"
+              className="p-2 rounded bg-[#881337] hover:bg-[#be123c] text-[#ffe4e6] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -253,11 +260,13 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
               }}
               onPointerUp={() => setDragging(false)}
             />
-            <div className="absolute bottom-2 left-2 flex flex-wrap gap-2 bg-[#070b14]/90 px-2.5 py-1.5 rounded text-[10px] text-slate-300 border border-slate-800">
+            <div className="absolute bottom-2 left-2 flex flex-wrap gap-2 ui-panel-dark px-2.5 py-1.5 rounded text-[10px] text-[#cbd5e1]">
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-white inline-block" /> You</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" /> Story</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> Boss</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> Shop/Safe</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 bg-[#22d3ee] inline-block" /> Subway</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#fb923c] inline-block" /> Job</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-400 inline-block" /> Collectible</span>
             </div>
           </div>

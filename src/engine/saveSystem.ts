@@ -14,7 +14,7 @@ import {
 const SAVE_KEY = 'strand_new_meridian_save_v1';
 const GRAPHICS_KEY = 'strand_new_meridian_gfx_v1';
 const AUDIO_KEY = 'strand_new_meridian_audio_v1';
-const CONTROLS_KEY = 'strand_new_meridian_controls_v1';
+const CONTROLS_KEY = 'strand_new_meridian_controls_v2';
 
 export function hasSavedGame(): boolean {
   try {
@@ -36,6 +36,10 @@ export function loadSaveGame(): SaveGameData {
       upgrades: { ...base.upgrades, ...(parsed.upgrades || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
       playerPos: { ...base.playerPos, ...(parsed.playerPos || {}) },
+      itemInventory: { ...base.itemInventory, ...(parsed.itemInventory || {}) },
+      relationships: { ...base.relationships, ...(parsed.relationships || {}) },
+      suitCustomizations: { ...base.suitCustomizations, ...(parsed.suitCustomizations || {}) },
+      completedJobs: Array.isArray(parsed.completedJobs) ? parsed.completedJobs : base.completedJobs,
     };
   } catch {
     return createInitialSaveGame();

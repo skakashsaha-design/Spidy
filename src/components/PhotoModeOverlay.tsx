@@ -28,14 +28,14 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-4">
-      {flash && <div className="fixed inset-0 bg-white/75 pointer-events-none z-50" />}
+      {flash && <div className="fixed inset-0 pointer-events-none z-50" style={{ backgroundColor: 'rgba(255, 255, 255, 0.78)' }} />}
 
       {/* Top Row */}
       <div className="flex items-center justify-between">
         {!hideUi ? (
-          <div className="pointer-events-auto bg-[#070b14]/88 border border-sky-500/50 rounded-lg px-3 py-1.5 text-xs text-slate-200">
-            <span className="font-extrabold text-sky-300 mr-2">PHOTO MODE</span>
-            <span className="text-[11px] text-slate-400">Drag viewport to orbit · WASD / Space / C to pan</span>
+          <div className="pointer-events-auto ui-panel-dark border-[#0ea5e9] rounded-lg px-3 py-1.5 text-xs text-[#e2e8f0]">
+            <span className="font-extrabold text-[#7dd3fc] mr-2">PHOTO MODE</span>
+            <span className="text-[11px] text-[#94a3b8]">Drag viewport to orbit · WASD / Space / C to pan</span>
           </div>
         ) : (
           <div />
@@ -44,7 +44,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
         <div className="pointer-events-auto flex items-center gap-2">
           <button
             onClick={() => setHideUi((v) => !v)}
-            className="p-2 rounded-lg bg-[#070b14]/88 border border-slate-700 text-slate-200 hover:bg-slate-800 cursor-pointer"
+            className="p-2 rounded-lg ui-panel-dark text-[#e2e8f0] hover:bg-[#1e293b] cursor-pointer"
             title={hideUi ? 'Show Controls' : 'Hide Controls'}
           >
             {hideUi ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -52,7 +52,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
           {!hideUi && (
             <button
               onClick={onExit}
-              className="px-3 py-2 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-[#be123c] hover:bg-[#e11d48] text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
             >
               <X className="w-4 h-4" /> EXIT
             </button>
@@ -62,12 +62,12 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
 
       {/* Bottom Control Bar */}
       {!hideUi && (
-        <div className="pointer-events-auto self-center w-full max-w-2xl bg-[#070b14]/92 border border-slate-700 rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3">
-          <div className="flex-1 w-full grid grid-cols-2 gap-3 text-xs text-slate-200">
+        <div className="pointer-events-auto self-center w-full max-w-2xl ui-panel-dark rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3">
+          <div className="flex-1 w-full grid grid-cols-2 gap-3 text-xs text-[#e2e8f0]">
             <label className="space-y-1">
               <div className="flex justify-between">
                 <span>Zoom</span>
-                <span className="tabular-nums text-sky-300">{zoom.toFixed(1)}m</span>
+                <span className="tabular-nums text-[#7dd3fc]">{zoom.toFixed(1)}m</span>
               </div>
               <input
                 type="range"
@@ -80,14 +80,14 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
                   setZoom(val);
                   onChangeParams(val, fov);
                 }}
-                className="w-full accent-sky-500"
+                className="w-full accent-[#0ea5e9]"
               />
             </label>
 
             <label className="space-y-1">
               <div className="flex justify-between">
                 <span>Lens FOV</span>
-                <span className="tabular-nums text-sky-300">{fov}°</span>
+                <span className="tabular-nums text-[#7dd3fc]">{fov}°</span>
               </div>
               <input
                 type="range"
@@ -100,7 +100,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
                   setFov(val);
                   onChangeParams(zoom, val);
                 }}
-                className="w-full accent-sky-500"
+                className="w-full accent-[#0ea5e9]"
               />
             </label>
           </div>
@@ -108,14 +108,14 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowGallery((s) => !s)}
-              className="px-3 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2.5 rounded-lg bg-[#1e293b] hover:bg-[#334155] text-[#e2e8f0] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
-              <ImageIcon className="w-4 h-4 text-amber-400" />
+              <ImageIcon className="w-4 h-4 text-[#fbbf24]" />
               Gallery ({photos.length})
             </button>
             <button
               onClick={handleShutter}
-              className="px-4 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-lg bg-[#0ea5e9] hover:bg-[#38bdf8] text-[#020617] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               SNAP & SAVE
@@ -145,7 +145,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
                   className="group relative rounded overflow-hidden border border-slate-700 block"
                 >
                   <img src={src} alt={`Snapshot ${i + 1}`} className="w-full h-20 object-cover" />
-                  <span className="absolute bottom-1 right-1 p-1 rounded bg-black/75 text-white">
+                  <span className="absolute bottom-1 right-1 p-1 rounded text-[#ffffff]" style={{ backgroundColor: 'rgba(2, 6, 23, 0.8)' }}>
                     <Download className="w-3 h-3" />
                   </span>
                 </a>

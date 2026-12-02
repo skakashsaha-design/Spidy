@@ -3,6 +3,11 @@ export type BiomeId =
   | 'commercial'
   | 'residential'
   | 'industrial'
+  | 'chinatown'
+  | 'waterfront'
+  | 'park'
+  | 'forest'
+  | 'subway'
   | 'jungle'
   | 'desert'
   | 'beach'
@@ -10,24 +15,48 @@ export type BiomeId =
   | 'island'
   | 'caves';
 
-export type WeatherMode = 'clear' | 'clouds' | 'rain' | 'storm';
+export type WeatherMode = 'clear' | 'clouds' | 'rain' | 'snow' | 'fog' | 'storm';
 
 export type GraphicsPreset = 'very_low' | 'low' | 'medium';
 
+export type ControlLayoutPreset = 'pro' | 'compact' | 'left_handed';
+
 export type VehicleType = 'bike' | 'motorcycle' | 'car' | 'boat' | 'helicopter';
 
+export type EmoteType = 'wave' | 'celebrate' | 'salute' | 'taunt';
+
+export type EnemyClass =
+  | 'street_criminal'
+  | 'gang_member'
+  | 'armed_enemy'
+  | 'fast_enemy'
+  | 'heavy_enemy'
+  | 'elite_enemy';
+
+export type SuitAccessory = 'none' | 'cape' | 'wings' | 'scarf';
+
+export interface SuitCustomization {
+  primaryColor?: number;
+  secondaryColor?: number;
+  accentColor?: number;
+  visorColor?: number;
+  accessory: SuitAccessory;
+}
+
 export type ShopCategory =
-  | 'suit'
-  | 'gadget'
-  | 'vehicle'
+  | 'clothing'
+  | 'supermarket'
+  | 'restaurant'
+  | 'electronics'
+  | 'garage'
+  | 'equipment'
   | 'general'
-  | 'food'
   | 'upgrade'
   | 'safehouse';
 
 export type ActionButtonId =
-  | 'melee'
   | 'jump'
+  | 'melee'
   | 'swing'
   | 'web_shot'
   | 'web_bullet'
@@ -39,33 +68,38 @@ export type ActionButtonId =
   | 'grab'
   | 'stealth';
 
-export type ControlLayoutPreset = 'compact' | 'pro' | 'left_handed';
-
-export interface ButtonConfig {
+export interface TouchButtonConfig {
   id: ActionButtonId;
   label: string;
-  keyHint: string;
-  xPercent: number; // distance from right edge (or left if left_handed) in %
-  yPercent: number; // distance from bottom edge in %
+  xPercent: number;
+  yPercent: number;
   scale: number;
   visible: boolean;
 }
 
+export interface ControlSettings {
+  preset: ControlLayoutPreset;
+  cameraSensitivity: number;
+  buttonScale: number;
+  showTouchControls: 'auto' | 'always' | 'off';
+  buttons: Record<ActionButtonId, TouchButtonConfig>;
+}
+
 export interface GraphicsSettings {
   preset: GraphicsPreset;
-  resolutionScale: number; // 0.5 - 1.0
+  resolutionScale: number;
   targetFps: 20 | 24 | 30 | 40 | 60;
-  textureQuality: 'low' | 'medium';
+  viewDistance: number;
   shadowQuality: 'off' | 'blob' | 'low';
-  effectsQuality: 'minimal' | 'normal';
-  viewDistance: number; // 110 - 260
-  npcDensity: number; // 0 - 1
-  trafficDensity: number; // 0 - 1
-  wildlifeDensity: number; // 0 - 1
+  textureQuality: 'low' | 'medium';
+  npcDensity: number;
+  wildlifeDensity: number;
+  effectsQuality: 'minimal' | 'balanced';
   autoOptimize: boolean;
 }
 
 export interface AudioSettings {
+  muted: boolean;
   master: number;
   music: number;
   sfx: number;
@@ -75,146 +109,77 @@ export interface AudioSettings {
   radioEnabled: boolean;
 }
 
-export type EmoteType = 'wave' | 'celebrate' | 'salute' | 'taunt';
-
-export type RadioStation =
-  | 'City Synthwave'
-  | 'Jungle Pulse'
-  | 'Sunstone Acoustic'
-  | 'Coral Horizon'
-  | 'Turbo Drive FM'
-  | 'Abyssal Echo'
-  | 'Radio Off';
-
-export interface ControlSettings {
-  preset: ControlLayoutPreset;
-  showTouchControls: 'auto' | 'always' | 'off';
-  cameraSensitivity: number;
-  aimSensitivity: number;
-  buttonScale: number;
-  buttons: Record<ActionButtonId, ButtonConfig>;
-}
-
 export interface SuitDef {
   id: string;
   name: string;
-  tagline: string;
+  cost: number;
   primaryColor: number;
   secondaryColor: number;
   accentColor: number;
   visorColor: number;
-  cost: number;
-  requiredLevel: number;
-  bonusText: string;
-  swingBonus: number;
   speedBonus: number;
-  swimBonus: number;
-  stealthBonus: number;
+  swingBonus: number;
   damageBonus: number;
+  stealthBonus: number;
   regenBonus: number;
+  swimBonus: number;
+  description: string;
 }
 
 export interface GadgetDef {
   id: string;
   name: string;
-  description: string;
   cost: number;
   cooldown: number;
-  power: number;
-  icon: string;
+  description: string;
 }
 
 export interface VehicleDef {
-  id: string;
   type: VehicleType;
   name: string;
-  description: string;
   cost: number;
   maxSpeed: number;
   accel: number;
   handling: number;
-  primaryColor: number;
+  description: string;
 }
 
-export interface SafeHouseDef {
-  id: string;
-  name: string;
-  district: string;
-  cost: number;
-  x: number;
-  z: number;
-}
-
-export interface ShopLocation {
+export interface ShopDef {
   id: string;
   name: string;
   category: ShopCategory;
   x: number;
   z: number;
   color: number;
-}
-
-export interface UpgradeState {
-  swingMastery: number; // 0-5
-  webCapacity: number; // 0-5
-  combatPower: number; // 0-5
-  armorPlating: number; // 0-5
-  vehicleTuning: number; // 0-5
-}
-
-export type MissionType =
-  | 'story'
-  | 'side'
-  | 'crime'
-  | 'rescue'
-  | 'stealth'
-  | 'vehicle_race'
-  | 'boat_rescue'
-  | 'helicopter'
-  | 'swing_trial'
-  | 'boss';
-
-export interface MissionDef {
-  id: string;
-  title: string;
-  type: MissionType;
-  chapter?: number;
-  giver: string;
-  giverRole: 'ally' | 'police' | 'rogue' | 'system';
+  district: string;
+  keeperName: string;
   description: string;
-  objectiveText: string;
-  startX: number;
-  startZ: number;
-  targetX: number;
-  targetZ: number;
-  targetY?: number;
-  inCave?: boolean;
-  rewardMoney: number;
-  rewardXp: number;
-  heroDelta: number;
-  villainDelta: number;
-  requiredStoryIndex?: number;
-  reputationBranch?: 'any' | 'hero' | 'villain';
-  enemyCount?: number;
-  bossId?: 'volt_maw' | 'sand_viper' | 'abyssal_sovereign';
-  timeLimit?: number;
-  stealthRequired?: boolean;
-  vehicleRequired?: VehicleType;
-  dialogueStart: DialogueLine[];
-  dialogueComplete: DialogueLine[];
 }
 
-export interface DialogueLine {
-  speaker: string;
-  role: string;
-  color: string;
-  text: string;
+export interface ShopItemDef {
+  id: string;
+  name: string;
+  categories: ShopCategory[];
+  price: number;
+  sellPrice: number;
+  description: string;
+  effectKind: 'heal' | 'ammo' | 'special' | 'loot_or_gift';
+  effectValue: number;
+}
+
+export interface SafeHouseDef {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  cost: number;
+  district: string;
 }
 
 export interface CollectibleDef {
   id: string;
-  name: string;
   kind: 'shard' | 'totem' | 'fossil' | 'pearl' | 'crystal';
+  name: string;
   x: number;
   y: number;
   z: number;
@@ -227,26 +192,77 @@ export interface EasterEggDef {
   id: string;
   title: string;
   hint: string;
-  discoveryText: string;
   x: number;
   y: number;
   z: number;
-  requiresNight?: boolean;
   inCave?: boolean;
+  requiresNight?: boolean;
   underwater?: boolean;
   rewardMoney: number;
   rewardXp: number;
 }
 
+export interface DialogueLine {
+  speaker: string;
+  role: string;
+  text: string;
+  color?: string;
+}
+
+export interface MissionDef {
+  id: string;
+  title: string;
+  type: 'story' | 'side' | 'boss' | 'stealth' | 'boat_rescue' | 'vehicle';
+  chapter?: number;
+  district: string;
+  description: string;
+  objectiveText: string;
+  targetX: number;
+  targetZ: number;
+  inCave?: boolean;
+  bossId?: 'volt_maw' | 'sand_viper' | 'abyssal_sovereign';
+  enemyCount?: number;
+  stealthRequired?: boolean;
+  timeLimit?: number;
+  rewardMoney: number;
+  rewardXp: number;
+  heroDelta: number;
+  villainDelta: number;
+  dialogueStart: DialogueLine[];
+  dialogueComplete: DialogueLine[];
+}
+
+export interface JobDef {
+  id: string;
+  title: string;
+  kind: 'delivery' | 'courier' | 'rescue' | 'photo';
+  district: string;
+  description: string;
+  startX: number;
+  startZ: number;
+  targetX: number;
+  targetZ: number;
+  timeLimit: number;
+  rewardMoney: number;
+  rewardXp: number;
+}
+
+export interface CompanionDef {
+  id: string;
+  name: string;
+  role: string;
+  color: string;
+  accentHex: number;
+  homeX: number;
+  homeZ: number;
+  district: string;
+  favoriteItemId: string;
+  bio: string;
+}
+
 export interface SaveGameData {
   version: number;
   timestamp: number;
-  playerPos: { x: number; y: number; z: number; inCave: boolean };
-  health: number;
-  maxHealth: number;
-  webAmmo: number;
-  maxWebAmmo: number;
-  specialCharge: number;
   money: number;
   xp: number;
   level: number;
@@ -254,29 +270,46 @@ export interface SaveGameData {
   points: number;
   heroRep: number;
   villainRep: number;
-  equippedSuitId: string;
+  storyProgress: number;
+  completedMissions: string[];
+  completedJobs: string[];
+  collectedIds: string[];
+  discoveredEasterEggs: string[];
   unlockedSuits: string[];
-  suitLevels: Record<string, number>;
-  equippedGadgetId: string;
+  equippedSuitId: string;
+  suitCustomizations: Record<string, SuitCustomization>;
   unlockedGadgets: string[];
-  unlockedVehicles: string[];
+  equippedGadgetId: string;
+  ownedVehicles: VehicleType[];
   ownedSafeHouses: string[];
   medkits: number;
   foodSnacks: number;
-  upgrades: UpgradeState;
-  storyProgress: number;
-  completedMissions: string[];
-  collectedIds: string[];
-  discoveredEasterEggs: string[];
-  timeOfDay: number; // 0-24
-  weather: WeatherMode;
+  itemInventory: Record<string, number>;
+  relationships: Record<string, number>;
+  activeCompanionId: string | null;
+  upgrades: {
+    swingMastery: number;
+    webCapacity: number;
+    combatPower: number;
+    armorPlating: number;
+    vehicleTuning: number;
+  };
   stats: {
     crimesStopped: number;
+    distanceSwung: number;
     tricksLanded: number;
     stealthTakedowns: number;
-    distanceSwung: number;
     bossesDefeated: number;
+    jobsCompleted: number;
   };
+  playerPos: { x: number; y: number; z: number; inCave: boolean };
+  health: number;
+  maxHealth: number;
+  webAmmo: number;
+  maxWebAmmo: number;
+  specialCharge: number;
+  timeOfDay: number;
+  weather: WeatherMode;
 }
 
 export interface HudSnapshot {
@@ -296,6 +329,7 @@ export interface HudSnapshot {
   villainRep: number;
   biome: BiomeId;
   inCave: boolean;
+  inSubway: boolean;
   underwater: boolean;
   timeOfDay: number;
   weather: WeatherMode;
@@ -305,23 +339,39 @@ export interface HudSnapshot {
   comboMultiplier: number;
   comboTimer: number;
   trickFeed: string;
-  stealthDetection: number; // 0-100
+  stealthDetection: number;
   isStealth: boolean;
   isSwinging: boolean;
   activeVehicle: VehicleType | null;
   nearbyVehicle: VehicleType | null;
-  nearbyShop: ShopLocation | null;
+  nearbyShop: ShopDef | null;
   nearbySafeHouse: SafeHouseDef | null;
   nearbyEnterable: string | null;
+  nearbySubway: { id: string; name: string } | null;
+  nearbySocialNpc: {
+    id: string;
+    name: string;
+    role: string;
+    isCompanion: boolean;
+    relationship: number;
+    color: string;
+  } | null;
   insideInterior: string | null;
   activeMission: MissionDef | null;
   missionProgressText: string;
   missionTimer: number;
+  activeJob: JobDef | null;
+  jobProgressText: string;
+  jobTimer: number;
   bossName: string | null;
+  bossSubtitle: string | null;
   bossHealth: number;
   bossMaxHealth: number;
   bossPhase: number;
-  policeWanted: number; // 0-3
+  bossIntroBanner: { name: string; subtitle: string; color: string } | null;
+  policeWanted: number;
+  policeChopperActive: boolean;
+  roadblockActive: boolean;
   grabbedObjectLabel: string | null;
   medkits: number;
   foodSnacks: number;
@@ -330,8 +380,9 @@ export interface HudSnapshot {
   playerYaw: number;
   waypoint: { x: number; z: number } | null;
   activeCrime: { x: number; z: number; title: string } | null;
+  worldEventTitle: string | null;
   toastMessage: string | null;
-  radioStation: RadioStation;
+  radioStation: string;
   activeEmote: EmoteType | null;
-  nearbyNpcs: { x: number; z: number; role: 'civilian' | 'police' | 'criminal' | 'boss' }[];
+  nearbyNpcs: { x: number; z: number; role: string }[];
 }

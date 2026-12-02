@@ -13,6 +13,8 @@ import {
   Smile,
   Radio,
   Maximize2,
+  Train,
+  Users,
 } from 'lucide-react';
 import {
   ActionButtonId,
@@ -40,6 +42,7 @@ interface GameHUDProps {
   onUseGadget: () => void;
   onEmote: (emote: EmoteType) => void;
   onToggleRadio: () => void;
+  onSocialAction: (companionId: string, action: 'greet' | 'gift' | 'patrol' | 'joke') => void;
 }
 
 export const GameHUD: React.FC<GameHUDProps> = ({
@@ -60,16 +63,21 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onUseGadget,
   onEmote,
   onToggleRadio,
+  onSocialAction,
 }) => {
   const [joyOffset, setJoyOffset] = useState({ x: 0, y: 0 });
   const joyPointerId = useRef<number | null>(null);
   const joyCenter = useRef({ x: 0, y: 0 });
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [viewportH, setViewportH] = useState<number>(() => window.innerHeight || 420);
   const [emoteWheelOpen, setEmoteWheelOpen] = useState(false);
   const miniMapRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    const onRes = () => setViewportH(window.innerHeight || 420);
+    window.addEventListener('resize', onRes);
+    return () => window.removeEventListener('resize', onRes);
   }, []);
 
   // Render live Canvas 2D Mini Map
@@ -82,30 +90,31 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     const half = s / 2;
     const scale = 0.52;
 
-    const biomeBg =
-      hud.inCave
+    const biomeBg = hud.inSubway
+      ? '#172554'
+      : hud.inCave
         ? '#1e1b4b'
-        : hud.biome === 'jungle'
+        : hud.biome === 'jungle' || hud.biome === 'forest'
           ? '#14532d'
           : hud.biome === 'desert'
             ? '#78350f'
-            : hud.biome === 'ocean' || hud.biome === 'beach'
-              ? '#0e7490'
-              : '#0f172a';
+            : hud.biome === 'chinatown'
+              ? '#4c0519'
+              : hud.biome === 'ocean' || hud.biome === 'beach' || hud.biome === 'waterfront'
+                ? '#0e7490'
+                : '#0f172a';
     ctx.fillStyle = biomeBg;
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle radar rings
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(half, half, half * 0.45, 0, Math.PI * 2);
     ctx.arc(half, half, half * 0.85, 0, Math.PI * 2);
     ctx.stroke();
 
-    // City street grid hint relative to player
-    if (!hud.inCave && Math.abs(hud.playerX) < 160 && Math.abs(hud.playerZ) < 160) {
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    if (!hud.inCave && !hud.inSubway && Math.abs(hud.playerX) < 160 && Math.abs(hud.playerZ) < 160) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
       ctx.lineWidth = 2;
       [-60, 0, 60].forEach((road) => {
         const rx = half + (road - hud.playerX) * scale;
@@ -121,7 +130,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       });
     }
 
-    // Nearby NPCs
     hud.nearbyNpcs.forEach((n) => {
       const nx = half + (n.x - hud.playerX) * scale;
       const nz = half + (n.z - hud.playerZ) * scale;
@@ -133,11 +141,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             ? '#38bdf8'
             : '#34d399';
       ctx.beginPath();
-      ctx.arc(nx, nz, n.role === 'boss' ? 3.5 : 2.2, 0, Math.PI * 2);
+      ctx.arc(nx, nz, n.role === 'boss' ? 3.5 : 2.3, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    // Active Crime
     if (hud.activeCrime) {
       const cx = Math.max(5, Math.min(s - 5, half + (hud.activeCrime.x - hud.playerX) * scale));
       const cz = Math.max(5, Math.min(s - 5, half + (hud.activeCrime.z - hud.playerZ) * scale));
@@ -145,7 +152,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       ctx.fillRect(cx - 3, cz - 3, 6, 6);
     }
 
-    // Waypoint
     if (hud.waypoint) {
       const wx = Math.max(5, Math.min(s - 5, half + (hud.waypoint.x - hud.playerX) * scale));
       const wz = Math.max(5, Math.min(s - 5, half + (hud.waypoint.z - hud.playerZ) * scale));
@@ -155,7 +161,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       ctx.fill();
     }
 
-    // Player heading arrow at center
     ctx.save();
     ctx.translate(half, half);
     ctx.rotate(-hud.playerYaw + Math.PI);
@@ -167,7 +172,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-  }, [hud.playerX, hud.playerZ, hud.playerYaw, hud.biome, hud.inCave, hud.nearbyNpcs, hud.waypoint, hud.activeCrime]);
+  }, [hud.playerX, hud.playerZ, hud.playerYaw, hud.biome, hud.inCave, hud.inSubway, hud.nearbyNpcs, hud.waypoint, hud.activeCrime]);
 
   const showTouch =
     ctrl.showTouchControls === 'always' ||
@@ -197,7 +202,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   };
 
   const updateJoy = (cx: number, cy: number) => {
-    const maxR = 40;
+    const maxR = 36;
     const dx = cx - joyCenter.current.x;
     const dy = cy - joyCenter.current.y;
     const dist = Math.hypot(dx, dy);
@@ -232,6 +237,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   };
 
   const isLeftHanded = ctrl.preset === 'left_handed';
+  const responsiveFactor = Math.max(0.76, Math.min(1.0, viewportH / 430));
   const btnList = (Object.keys(ctrl.buttons) as ActionButtonId[]).filter(
     (id) => ctrl.buttons[id].visible,
   );
@@ -239,25 +245,25 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const activeLine = dialogue && dialogue[dialogueIndex] ? dialogue[dialogueIndex] : null;
 
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3">
+    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3 text-[#f1f5f9]">
       {/* TOP PERIMETER BAR */}
       <div className="flex items-start justify-between gap-2">
-        {/* Top-Left: Vitals, Radio, Reputation, Money */}
-        <div className="bg-[#070b14]/88 border border-slate-700/80 rounded-lg px-2.5 py-2 w-48 sm:w-56 space-y-1">
+        {/* Top-Left: Compact Vitals, Radio, Reputation */}
+        <div className="ui-panel-dark rounded-lg px-2.5 py-1.5 w-44 sm:w-54 space-y-1 shadow-md">
           <div className="flex items-center justify-between text-[10px] font-bold">
-            <span className="text-sky-300">LVL {hud.level}</span>
-            <span className="text-emerald-400 tabular-nums">${hud.money}</span>
-            <span className="text-slate-400 uppercase">{hud.biome}</span>
+            <span className="text-[#7dd3fc]">LVL {hud.level}</span>
+            <span className="text-[#34d399] tabular-nums">${hud.money}</span>
+            <span className="text-[#cbd5e1] uppercase">{hud.inSubway ? 'SUBWAY' : hud.biome}</span>
           </div>
 
           <div className="space-y-0.5">
-            <div className="flex justify-between text-[9px] text-slate-300 tabular-nums">
+            <div className="flex justify-between text-[9px] text-[#e2e8f0] tabular-nums">
               <span>HP</span>
               <span>{hud.health}/{hud.maxHealth}</span>
             </div>
-            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-1.5 rounded-full bg-[#1e293b] overflow-hidden">
               <div
-                className="h-full bg-emerald-500 transition-all duration-100"
+                className="h-full bg-[#10b981] transition-all duration-100"
                 style={{ width: `${Math.max(0, (hud.health / hud.maxHealth) * 100)}%` }}
               />
             </div>
@@ -265,50 +271,52 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
           <div className="grid grid-cols-2 gap-1.5">
             <div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div className="h-full bg-sky-400" style={{ width: `${Math.max(0, (hud.webAmmo / hud.maxWebAmmo) * 100)}%` }} />
+              <div className="h-1.5 rounded-full bg-[#1e293b] overflow-hidden">
+                <div className="h-full bg-[#38bdf8]" style={{ width: `${Math.max(0, (hud.webAmmo / hud.maxWebAmmo) * 100)}%` }} />
               </div>
-              <div className="text-[9px] text-sky-300 mt-0.5 tabular-nums">WEB {hud.webAmmo}%</div>
+              <div className="text-[9px] text-[#7dd3fc] mt-0.5 tabular-nums">WEB {hud.webAmmo}%</div>
             </div>
             <div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div className="h-full bg-amber-400" style={{ width: `${hud.specialCharge}%` }} />
+              <div className="h-1.5 rounded-full bg-[#1e293b] overflow-hidden">
+                <div className="h-full bg-[#fbbf24]" style={{ width: `${hud.specialCharge}%` }} />
               </div>
-              <div className="text-[9px] text-amber-300 mt-0.5 tabular-nums">SPEC {hud.specialCharge}%</div>
+              <div className="text-[9px] text-[#fcd34d] mt-0.5 tabular-nums">SPEC {hud.specialCharge}%</div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-1 text-[9px] pt-0.5 border-t border-slate-800">
-            <span className="text-sky-400 font-bold tabular-nums">H:{hud.heroRep}</span>
-            <span className="text-slate-400 tabular-nums">{formatTime(hud.timeOfDay)} · {hud.fps}FPS</span>
-            <span className="text-rose-400 font-bold tabular-nums">V:{hud.villainRep}</span>
+          <div className="flex items-center justify-between gap-1 text-[9px] pt-0.5 border-t border-[#1e293b]">
+            <span className="text-[#38bdf8] font-bold tabular-nums">H:{hud.heroRep}</span>
+            <span className="text-[#cbd5e1] tabular-nums">{formatTime(hud.timeOfDay)} · {hud.fps}FPS</span>
+            <span className="text-[#fb7185] font-bold tabular-nums">V:{hud.villainRep}</span>
           </div>
 
-          {/* Dynamic In-Game Radio Indicator */}
           <button
             onClick={onToggleRadio}
-            className="pointer-events-auto w-full flex items-center justify-between px-2 py-0.5 rounded bg-slate-900/95 border border-slate-700/80 text-[9px] text-sky-300 hover:bg-slate-800 cursor-pointer"
+            className="pointer-events-auto w-full flex items-center justify-between px-2 py-0.5 rounded bg-[#0f172a] border border-[#334155] text-[9px] text-[#7dd3fc] hover:bg-[#1e293b] cursor-pointer"
             title="Toggle In-Game Radio"
           >
             <span className="flex items-center gap-1 truncate font-bold">
-              <Radio className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+              <Radio className="w-2.5 h-2.5 text-[#fbbf24] shrink-0" />
               {hud.radioStation}
             </span>
-            <span className="text-slate-400 uppercase">{hud.radioStation === 'Radio Off' ? 'OFF' : 'FM'}</span>
+            <span className="text-[#cbd5e1] uppercase">{hud.radioStation === 'Radio Off' ? 'OFF' : 'FM'}</span>
           </button>
         </div>
 
-        {/* Top-Center: Boss Bar / Stealth / Combo / Toast */}
-        <div className="flex flex-col items-center gap-1 max-w-xs sm:max-w-sm">
+        {/* Top-Center: Boss Bar / Stealth / Combo / Police / World Events / Toast */}
+        <div className="flex flex-col items-center gap-1 max-w-[240px] sm:max-w-sm">
           {hud.bossName && (
-            <div className="bg-[#070b14]/92 border border-rose-600/70 rounded-lg px-3 py-1.5 w-52 sm:w-68">
-              <div className="flex justify-between text-[10px] font-extrabold text-rose-300">
+            <div className="ui-panel-dark border-[#e11d48] rounded-lg px-3 py-1.5 w-52 sm:w-68">
+              <div className="flex justify-between text-[10px] font-extrabold text-[#fda4af]">
                 <span>{hud.bossName}</span>
                 <span>PHASE {hud.bossPhase}</span>
               </div>
-              <div className="h-2 mt-1 rounded bg-slate-800 overflow-hidden">
+              {hud.bossSubtitle && (
+                <div className="text-[9px] text-[#cbd5e1] truncate">{hud.bossSubtitle}</div>
+              )}
+              <div className="h-2 mt-1 rounded bg-[#1e293b] overflow-hidden">
                 <div
-                  className="h-full bg-rose-500"
+                  className="h-full bg-[#f43f5e]"
                   style={{ width: `${(hud.bossHealth / Math.max(1, hud.bossMaxHealth)) * 100}%` }}
                 />
               </div>
@@ -316,65 +324,74 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           )}
 
           {hud.isStealth && (
-            <div className="bg-[#070b14]/90 border border-violet-500/60 rounded px-3 py-1 flex items-center gap-2 text-[10px]">
-              <span className="font-bold text-violet-300">STEALTH</span>
-              <div className="w-16 h-1.5 rounded bg-slate-800 overflow-hidden">
+            <div className="ui-panel-dark border-[#8b5cf6] rounded px-2.5 py-1 flex items-center gap-2 text-[10px]">
+              <span className="font-bold text-[#c4b5fd]">CROUCH / STEALTH</span>
+              <div className="w-14 h-1.5 rounded bg-[#1e293b] overflow-hidden">
                 <div
-                  className={`h-full ${hud.stealthDetection > 65 ? 'bg-rose-500' : 'bg-amber-400'}`}
+                  className={`h-full ${hud.stealthDetection > 65 ? 'bg-[#f43f5e]' : 'bg-[#fbbf24]'}`}
                   style={{ width: `${hud.stealthDetection}%` }}
                 />
               </div>
-              <span className="tabular-nums text-slate-300">{hud.stealthDetection}%</span>
+              <span className="tabular-nums text-[#e2e8f0]">{hud.stealthDetection}%</span>
             </div>
           )}
 
           {hud.comboCount > 0 && (
-            <div className="bg-[#070b14]/90 border border-amber-500/70 rounded px-3 py-1 text-center">
-              <div className="text-[11px] font-black text-amber-400 tabular-nums">
+            <div className="ui-panel-dark border-[#f59e0b] rounded px-3 py-1 text-center">
+              <div className="text-[11px] font-black text-[#fbbf24] tabular-nums">
                 {hud.comboCount} HIT · x{hud.comboMultiplier}
               </div>
-              {hud.trickFeed && <div className="text-[9px] font-bold text-sky-300">{hud.trickFeed}</div>}
+              {hud.trickFeed && <div className="text-[9px] font-bold text-[#7dd3fc]">{hud.trickFeed}</div>}
             </div>
           )}
 
           {hud.policeWanted > 0 && (
-            <div className="bg-rose-950/90 border border-rose-500 rounded px-2.5 py-0.5 text-[10px] font-bold text-rose-200 flex items-center gap-1">
-              <ShieldAlert className="w-3 h-3" /> NMPD ALERT {hud.policeWanted}
+            <div className="bg-[#4c0519] border border-[#f43f5e] rounded px-2.5 py-0.5 text-[10px] font-bold text-[#fecdd3] flex items-center gap-1.5">
+              <ShieldAlert className="w-3 h-3 shrink-0" />
+              <span>NMPD ALERT {hud.policeWanted}</span>
+              {hud.roadblockActive && <span className="px-1 rounded bg-[#881337] text-[9px]">ROADBLOCK</span>}
+              {hud.policeChopperActive && <span className="px-1 rounded bg-[#881337] text-[9px]">CHOPPER</span>}
+            </div>
+          )}
+
+          {hud.worldEventTitle && (
+            <div className="bg-[#082f49] border border-[#38bdf8] rounded px-2.5 py-0.5 text-[10px] font-bold text-[#e0f2fe]">
+              {hud.worldEventTitle}
             </div>
           )}
 
           {hud.toastMessage && (
-            <div className="bg-[#0f172a]/95 border border-sky-500/70 rounded-lg px-3 py-1 text-xs font-bold text-sky-200 shadow-lg text-center">
+            <div className="bg-[#0f172a] border border-[#0ea5e9] rounded-lg px-3 py-1 text-[11px] font-bold text-[#bae6fd] shadow-lg text-center">
               {hud.toastMessage}
             </div>
           )}
         </div>
 
-        {/* Top-Right: Live Canvas Mini Map + Landscape Fullscreen + Pause */}
+        {/* Top-Right: Live Canvas Mini Map + Fullscreen + Pause + Mission/Job Cards */}
         <div className="flex flex-col items-end gap-1">
           <div className="flex items-start gap-1.5 pointer-events-auto">
             <button
               onClick={onOpenMap}
-              className="rounded-lg bg-[#082f49]/95 border border-sky-500/60 relative overflow-hidden cursor-pointer p-0.5"
+              className="rounded-lg bg-[#082f49] border border-[#0ea5e9] relative overflow-hidden cursor-pointer p-0.5"
               title="Open Big Map"
             >
-              <canvas ref={miniMapRef} width={76} height={76} className="w-16 h-16 sm:w-20 sm:h-20 rounded block" />
-              <span className="absolute bottom-1 right-1 px-1 rounded bg-black/70 text-[8px] font-bold text-sky-200">
-                BIG MAP
+              <canvas ref={miniMapRef} width={72} height={72} className="w-14 h-14 sm:w-18 sm:h-18 rounded block" />
+              <span className="absolute bottom-1 right-1 px-1 rounded bg-[#020617] text-[8px] font-bold text-[#bae6fd]">
+                MAP
               </span>
             </button>
 
             <div className="flex flex-col gap-1">
               <button
                 onClick={onPause}
-                className="p-2 rounded-lg bg-[#070b14]/90 border border-slate-700 hover:bg-slate-800 text-slate-100 cursor-pointer"
+                className="p-2 rounded-lg ui-panel-dark hover:bg-[#1e293b] text-[#f8fafc] cursor-pointer"
                 title="Pause Menu (Esc)"
               >
                 <Pause className="w-4 h-4" />
               </button>
               <button
                 onClick={requestLandscapeFullscreen}
-                className="p-2 rounded-lg bg-[#070b14]/90 border border-slate-700 hover:bg-slate-800 text-sky-300 cursor-pointer"
+                className="p-2 rounded-lg ui-panel-dark hover:bg-[#1e293b] text-[#7dd3fc] cursor-pointer"
                 title="Landscape Fullscreen"
               >
                 <Maximize2 className="w-4 h-4" />
@@ -383,16 +400,32 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
 
           {hud.activeMission && (
-            <div className="bg-[#070b14]/88 border border-amber-500/50 rounded-lg px-2 py-1 max-w-[175px] sm:max-w-[210px] text-right">
-              <div className="text-[10px] font-extrabold text-amber-400 uppercase truncate">
+            <div className="ui-panel-dark border-[#f59e0b] rounded-lg px-2 py-1 max-w-[165px] sm:max-w-[205px] text-right">
+              <div className="text-[10px] font-extrabold text-[#fbbf24] uppercase truncate">
                 {hud.activeMission.title}
               </div>
-              <div className="text-[9px] text-slate-200 leading-tight mt-0.5">
+              <div className="text-[9px] text-[#f1f5f9] leading-tight mt-0.5">
                 {hud.missionProgressText}
               </div>
               {hud.missionTimer > 0 && (
-                <div className="text-[10px] font-bold text-rose-400 tabular-nums mt-0.5">
+                <div className="text-[10px] font-bold text-[#fb7185] tabular-nums mt-0.5">
                   {hud.missionTimer}s
+                </div>
+              )}
+            </div>
+          )}
+
+          {hud.activeJob && (
+            <div className="ui-panel-dark border-[#fb923c] rounded-lg px-2 py-1 max-w-[165px] sm:max-w-[205px] text-right">
+              <div className="text-[10px] font-extrabold text-[#fb923c] uppercase truncate">
+                JOB: {hud.activeJob.title}
+              </div>
+              <div className="text-[9px] text-[#f1f5f9] leading-tight mt-0.5">
+                {hud.jobProgressText}
+              </div>
+              {hud.jobTimer > 0 && (
+                <div className="text-[10px] font-bold text-[#fcd34d] tabular-nums mt-0.5">
+                  {hud.jobTimer}s left
                 </div>
               )}
             </div>
@@ -400,16 +433,37 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
       </div>
 
+      {/* BOSS INTRO SEQUENCE BANNER */}
+      {hud.bossIntroBanner && (
+        <div
+          className="self-center my-auto px-6 py-3 rounded-xl bg-[#070b14] border-2 text-center shadow-2xl"
+          style={{ borderColor: hud.bossIntroBanner.color }}
+        >
+          <div className="text-[10px] font-bold uppercase tracking-widest text-[#cbd5e1]">
+            BOSS ENCOUNTER INITIATED
+          </div>
+          <div
+            className="text-xl sm:text-2xl font-black tracking-wider uppercase"
+            style={{ color: hud.bossIntroBanner.color }}
+          >
+            {hud.bossIntroBanner.name}
+          </div>
+          <div className="text-xs text-[#f1f5f9] font-semibold mt-0.5">
+            {hud.bossIntroBanner.subtitle}
+          </div>
+        </div>
+      )}
+
       {/* EMOTE WHEEL POPUP */}
       {emoteWheelOpen && !activeLine && (
         <div className="pointer-events-auto self-center my-auto relative w-48 h-48 flex items-center justify-center">
-          <div className="absolute inset-4 rounded-full bg-[#070b14]/92 border-2 border-sky-500/70" />
+          <div className="absolute inset-4 rounded-full ui-panel-dark border-2 border-[#0ea5e9]" />
           <button
             onClick={() => {
               onEmote('wave');
               setEmoteWheelOpen(false);
             }}
-            className="absolute top-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer"
+            className="absolute top-0 px-3 py-1.5 rounded-lg bg-[#059669] hover:bg-[#10b981] text-white text-xs font-extrabold cursor-pointer"
           >
             Wave
           </button>
@@ -418,7 +472,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onEmote('celebrate');
               setEmoteWheelOpen(false);
             }}
-            className="absolute right-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+            className="absolute right-0 px-3 py-1.5 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#020617] text-xs font-extrabold cursor-pointer"
           >
             Celebrate
           </button>
@@ -427,7 +481,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onEmote('salute');
               setEmoteWheelOpen(false);
             }}
-            className="absolute bottom-0 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer"
+            className="absolute bottom-0 px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0ea5e9] text-white text-xs font-extrabold cursor-pointer"
           >
             Salute
           </button>
@@ -436,114 +490,170 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onEmote('taunt');
               setEmoteWheelOpen(false);
             }}
-            className="absolute left-0 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold cursor-pointer"
+            className="absolute left-0 px-3 py-1.5 rounded-lg bg-[#e11d48] hover:bg-[#f43f5e] text-white text-xs font-extrabold cursor-pointer"
           >
             Taunt
           </button>
           <button
             onClick={() => setEmoteWheelOpen(false)}
-            className="relative z-10 w-12 h-12 rounded-full bg-slate-800 border border-slate-600 text-[10px] font-bold text-slate-300 cursor-pointer"
+            className="relative z-10 w-12 h-12 rounded-full bg-[#1e293b] border border-[#475569] text-[10px] font-bold text-[#e2e8f0] cursor-pointer"
           >
             CLOSE
           </button>
         </div>
       )}
 
-      {/* BOTTOM DIALOGUE + CONTEXT PROMPTS + TOUCH CONTROLS */}
+      {/* BOTTOM INTERACTIVE BAR + DIALOGUE + NON-OVERLAPPING TOUCH CONTROLS */}
       <div className="relative flex-1 flex flex-col justify-end">
-        <div className="pointer-events-auto self-center mb-1.5 flex flex-wrap items-center justify-center gap-1.5">
+        {/* Companion Social Menu when standing near an Ally */}
+        {hud.nearbySocialNpc && !activeLine && (
+          <div className="pointer-events-auto self-center mb-1.5 ui-panel-dark border-[#34d399] rounded-xl px-3 py-2 max-w-[46vw] sm:max-w-md space-y-1.5 shadow-xl">
+            <div className="flex items-center justify-between gap-3 text-[11px]">
+              <span className="font-extrabold flex items-center gap-1" style={{ color: hud.nearbySocialNpc.color }}>
+                <Users className="w-3.5 h-3.5" />
+                {hud.nearbySocialNpc.name}
+              </span>
+              <span className="text-[#34d399] font-bold tabular-nums">
+                Bond {hud.nearbySocialNpc.relationship}/100
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => onSocialAction(hud.nearbySocialNpc!.id, 'greet')}
+                className="px-2 py-1 rounded bg-[#0284c7] hover:bg-[#0ea5e9] text-white text-[10px] font-bold cursor-pointer"
+              >
+                Greet
+              </button>
+              <button
+                onClick={() => onSocialAction(hud.nearbySocialNpc!.id, 'joke')}
+                className="px-2 py-1 rounded bg-[#059669] hover:bg-[#10b981] text-white text-[10px] font-bold cursor-pointer"
+              >
+                Joke
+              </button>
+              <button
+                onClick={() => onSocialAction(hud.nearbySocialNpc!.id, 'gift')}
+                className="px-2 py-1 rounded bg-[#f59e0b] hover:bg-[#fbbf24] text-[#020617] text-[10px] font-bold cursor-pointer"
+              >
+                Give Gift
+              </button>
+              <button
+                onClick={() => onSocialAction(hud.nearbySocialNpc!.id, 'patrol')}
+                className="px-2 py-1 rounded bg-[#7c3aed] hover:bg-[#8b5cf6] text-white text-[10px] font-bold cursor-pointer"
+              >
+                Patrol Ally
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Centered bottom strip strictly clear of Left Joystick and Right Action Arc */}
+        <div
+          className="pointer-events-auto self-center mb-1 flex flex-wrap items-center justify-center gap-1 max-w-[36vw] sm:max-w-[44vw]"
+        >
           {(hud.nearbyVehicle || hud.activeVehicle) && (
             <button
               onClick={onToggleVehicle}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#020617] font-extrabold text-[10px] cursor-pointer"
             >
-              <Car className="w-3.5 h-3.5" />
+              <Car className="w-3 h-3" />
               {hud.activeVehicle ? 'EXIT [V]' : `ENTER ${hud.nearbyVehicle?.toUpperCase()} [V]`}
             </button>
           )}
           {hud.nearbyShop && (
             <button
               onClick={() => onAction('grab')}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#10b981] hover:bg-[#34d399] text-[#020617] font-extrabold text-[10px] cursor-pointer"
             >
-              <Store className="w-3.5 h-3.5" />
+              <Store className="w-3 h-3" />
               {hud.nearbyShop.name.toUpperCase()} [G]
             </button>
           )}
           {hud.nearbySafeHouse && (
             <button
               onClick={() => onAction('grab')}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-[11px] cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0ea5e9] hover:bg-[#38bdf8] text-[#020617] font-extrabold text-[10px] cursor-pointer"
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3 h-3" />
               SAFE HOUSE [G]
+            </button>
+          )}
+          {(hud.nearbySubway || hud.inSubway) && (
+            <button
+              onClick={() => onAction('grab')}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0284c7] hover:bg-[#0ea5e9] text-white font-extrabold text-[10px] cursor-pointer"
+            >
+              <Train className="w-3 h-3" />
+              {hud.inSubway
+                ? hud.nearbySubway
+                  ? `EXIT TO ${hud.nearbySubway.name.toUpperCase()} [G]`
+                  : 'SUBWAY TRANSIT'
+                : `SUBWAY: ${hud.nearbySubway?.name.toUpperCase()} [G]`}
             </button>
           )}
           {(hud.nearbyEnterable || hud.insideInterior) && (
             <button
               onClick={() => onAction('grab')}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-500 hover:bg-violet-400 text-white font-extrabold text-[11px] cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#8b5cf6] hover:bg-[#a78bfa] text-white font-extrabold text-[10px] cursor-pointer"
             >
-              <DoorOpen className="w-3.5 h-3.5" />
+              <DoorOpen className="w-3 h-3" />
               {hud.insideInterior ? 'EXIT [G]' : `ENTER ${hud.nearbyEnterable?.toUpperCase()} [G]`}
             </button>
           )}
           {hud.grabbedObjectLabel && (
-            <div className="px-2.5 py-1 rounded-lg bg-sky-900/95 border border-sky-400 text-[10px] font-bold text-sky-100 flex items-center gap-1">
+            <div className="px-2 py-1 rounded-lg bg-[#0c4a6e] border border-[#38bdf8] text-[10px] font-bold text-[#e0f2fe] flex items-center gap-1">
               <Crosshair className="w-3 h-3" /> {hud.grabbedObjectLabel} [G]
             </div>
           )}
 
-          {/* Emote Wheel Trigger + Medkit + Gadget */}
           <button
             onClick={() => setEmoteWheelOpen((o) => !o)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
               emoteWheelOpen
-                ? 'bg-amber-500 border-amber-300 text-slate-950'
-                : 'bg-[#070b14]/90 border-amber-500/60 text-amber-300'
+                ? 'bg-[#f59e0b] border-[#fde68a] text-[#020617]'
+                : 'ui-panel-dark border-[#d97706] text-[#fcd34d]'
             }`}
           >
-            <Smile className="w-3.5 h-3.5" /> EMOTES
+            <Smile className="w-3 h-3" /> EMOTES
           </button>
           <button
             onClick={onUseMedkit}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070b14]/90 border border-emerald-600/60 text-emerald-300 text-[11px] font-bold cursor-pointer"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg ui-panel-dark border-[#059669] text-[#6ee7b7] text-[10px] font-bold cursor-pointer"
           >
-            <Heart className="w-3.5 h-3.5" /> MED ({hud.medkits})
+            <Heart className="w-3 h-3" /> MED ({hud.medkits})
           </button>
           <button
             onClick={onUseGadget}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070b14]/90 border border-sky-600/60 text-sky-300 text-[11px] font-bold cursor-pointer"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg ui-panel-dark border-[#0284c7] text-[#7dd3fc] text-[10px] font-bold cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5" /> GADGET
+            <Zap className="w-3 h-3" /> GADGET
           </button>
         </div>
 
         {/* Story / NPC Dialogue Box */}
         {activeLine && (
-          <div className="pointer-events-auto self-center w-full max-w-xl mb-1 bg-[#070b14]/95 border border-sky-500/60 rounded-xl p-3 space-y-1.5 shadow-xl">
+          <div className="pointer-events-auto self-center w-full max-w-xl mb-1 ui-panel-dark border-[#0ea5e9] rounded-xl p-3 space-y-1.5 shadow-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wide" style={{ color: activeLine.color }}>
                   {activeLine.speaker}
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1e293b] text-[#cbd5e1]">
                   {activeLine.role}
                 </span>
               </div>
               <div className="flex gap-2">
-                <button onClick={onSkipDialogue} className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer">
+                <button onClick={onSkipDialogue} className="text-[11px] text-[#94a3b8] hover:text-[#e2e8f0] cursor-pointer">
                   Skip
                 </button>
                 <button
                   onClick={onAdvanceDialogue}
-                  className="px-2.5 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-[11px] font-bold text-white cursor-pointer"
+                  className="px-2.5 py-0.5 rounded bg-[#0284c7] hover:bg-[#0ea5e9] text-[11px] font-bold text-white cursor-pointer"
                 >
                   Next
                 </button>
               </div>
             </div>
-            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">{activeLine.text}</p>
+            <p className="text-xs sm:text-sm text-[#f1f5f9] leading-relaxed">{activeLine.text}</p>
           </div>
         )}
 
@@ -555,33 +665,47 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onPointerMove={handleJoyMove}
               onPointerUp={handleJoyUp}
               onPointerCancel={handleJoyUp}
-              className={`pointer-events-auto absolute bottom-4 ${
-                isLeftHanded ? 'right-5' : 'left-4'
-              } w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#070b14]/65 border-2 border-slate-500/60 flex items-center justify-center touch-none`}
+              style={{ backgroundColor: 'rgba(7, 11, 20, 0.72)', borderColor: 'rgba(148, 163, 184, 0.75)' }}
+              className={`pointer-events-auto absolute bottom-3 ${
+                isLeftHanded ? 'right-4' : 'left-3'
+              } w-22 h-22 sm:w-26 sm:h-26 rounded-full border-2 flex items-center justify-center touch-none`}
             >
               <div
-                className="w-10 h-10 rounded-full bg-sky-400/85 border-2 border-white shadow-md"
+                className="w-9 h-9 rounded-full bg-[#38bdf8] border-2 border-white shadow-md"
                 style={{ transform: `translate(${joyOffset.x}px, ${joyOffset.y}px)` }}
               />
             </div>
 
             {btnList.map((id) => {
               const b = ctrl.buttons[id];
-              const sizePx = Math.round(44 * b.scale * ctrl.buttonScale);
+              const sizePx = Math.max(32, Math.round(42 * b.scale * ctrl.buttonScale * responsiveFactor));
               const style: React.CSSProperties = {
                 width: `${sizePx}px`,
                 height: `${sizePx}px`,
                 bottom: `${b.yPercent}%`,
                 ...(isLeftHanded ? { left: `${b.xPercent}%` } : { right: `${b.xPercent}%` }),
+                backgroundColor:
+                  id === 'melee'
+                    ? 'rgba(225, 29, 72, 0.9)'
+                    : id === 'swing'
+                      ? 'rgba(14, 165, 233, 0.9)'
+                      : id === 'special'
+                        ? 'rgba(245, 158, 11, 0.92)'
+                        : id === 'stealth' && hud.isStealth
+                          ? 'rgba(124, 58, 237, 0.92)'
+                          : 'rgba(15, 23, 42, 0.88)',
+                borderColor:
+                  id === 'melee'
+                    ? '#fda4af'
+                    : id === 'swing'
+                      ? '#bae6fd'
+                      : id === 'special'
+                        ? '#fde68a'
+                        : id === 'stealth' && hud.isStealth
+                          ? '#c4b5fd'
+                          : '#94a3b8',
+                color: id === 'special' ? '#020617' : '#ffffff',
               };
-              const isAccent =
-                id === 'melee'
-                  ? 'bg-rose-600/85 border-rose-300'
-                  : id === 'swing'
-                    ? 'bg-sky-500/85 border-sky-200'
-                    : id === 'special'
-                      ? 'bg-amber-500/85 border-amber-200 text-slate-950'
-                      : 'bg-[#0b1324]/85 border-slate-400/70';
 
               if (id === 'swing') {
                 return (
@@ -597,7 +721,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       onSwingHeld(false);
                     }}
                     onPointerCancel={() => onSwingHeld(false)}
-                    className={`pointer-events-auto absolute rounded-full border-2 ${isAccent} flex flex-col items-center justify-center font-extrabold text-[9px] text-white active:scale-90 touch-none`}
+                    className="pointer-events-auto absolute rounded-full border-2 flex flex-col items-center justify-center font-extrabold text-[8px] sm:text-[9px] active:scale-90 touch-none"
                   >
                     {b.label}
                   </button>
@@ -618,7 +742,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       onBlockHeld(false);
                     }}
                     onPointerCancel={() => onBlockHeld(false)}
-                    className={`pointer-events-auto absolute rounded-full border-2 ${isAccent} flex flex-col items-center justify-center font-extrabold text-[9px] text-white active:scale-90 touch-none`}
+                    className="pointer-events-auto absolute rounded-full border-2 flex flex-col items-center justify-center font-extrabold text-[8px] sm:text-[9px] active:scale-90 touch-none"
                   >
                     {b.label}
                   </button>
@@ -633,9 +757,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     e.stopPropagation();
                     onAction(id);
                   }}
-                  className={`pointer-events-auto absolute rounded-full border-2 ${isAccent} flex flex-col items-center justify-center font-extrabold text-[9px] text-white active:scale-90 touch-none`}
+                  className="pointer-events-auto absolute rounded-full border-2 flex flex-col items-center justify-center font-extrabold text-[8px] sm:text-[9px] active:scale-90 touch-none"
                 >
-                  {id === 'special' && <Sparkles className="w-3 h-3" />}
+                  {id === 'special' && <Sparkles className="w-2.5 h-2.5" />}
                   <span>{b.label}</span>
                 </button>
               );
