@@ -1,0 +1,8 @@
+{
+  "name": "STRAND: New Meridian",
+  "description": "Original 3D open-world superhero action-adventure engineered for low-end mobile devices with web-swinging, combat, stealth, vehicles, dynamic day/night, and multi-biome exploration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
